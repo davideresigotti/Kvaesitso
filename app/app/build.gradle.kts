@@ -61,6 +61,15 @@ android {
             applicationIdSuffix = ".debug"
             isDebuggable = true
         }
+        // Personal fork build: optimized like release, signed with the local debug key,
+        // and installed under its own package so it sits next to the official app.
+        create("fork") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            applicationIdSuffix = ".fork"
+            versionNameSuffix = "-fork"
+            signingConfig = signingConfigs.getByName("debug")
+        }
         create("nightly") {
             initWith(getByName("release"))
             matchingFallbacks += "release"

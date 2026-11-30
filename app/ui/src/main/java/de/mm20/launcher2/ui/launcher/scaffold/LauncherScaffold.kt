@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.draggable2D
@@ -79,6 +81,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -154,6 +157,11 @@ internal data class ScaffoldConfiguration(
     val searchComponent: SearchComponent,
     val swipeUp: ScaffoldGesture? = null,
     val swipeDown: ScaffoldGesture? = null,
+    /**
+     * Swipe down gesture that starts on the right half of the screen.
+     * If null, [swipeDown] is used on the whole screen.
+     */
+    val swipeDownRight: ScaffoldGesture? = null,
     val swipeLeft: ScaffoldGesture? = null,
     val swipeRight: ScaffoldGesture? = null,
     val doubleTap: ScaffoldGesture? = null,
@@ -207,6 +215,7 @@ internal data class ScaffoldConfiguration(
                 listOfNotNull(
                     swipeUp,
                     swipeDown,
+                    swipeDownRight,
                     swipeLeft,
                     swipeRight,
                     doubleTap,
@@ -241,7 +250,7 @@ enum class Gesture(val orientation: Orientation?) {
 }
 
 internal class LauncherScaffoldState(
-    private val config: ScaffoldConfiguration,
+    private val baseConfig: ScaffoldConfiguration,
     val size: Size,
     private val touchSlop: Float,
     /**
@@ -260,6 +269,30 @@ internal class LauncherScaffoldState(
     initialIsLocked: Boolean = false,
     initialIsSearchBarHidden: Boolean = false,
 ) {
+    /**
+     * Same as [baseConfig], but with the swipe down gesture replaced by the right-side
+     * swipe down gesture. Null if no right-side swipe down gesture is configured.
+     */
+    private val rightSwipeDownConfig: ScaffoldConfiguration? =
+        baseConfig.swipeDownRight?.let { baseConfig.copy(swipeDown = it) }
+
+    /**
+     * X position of the last pointer down event, used to tell left and right swipe downs apart.
+     */
+    private var lastPointerDownX = 0f
+
+    /**
+     * True if the current gesture started on the right half of the screen
+     * and a right-side swipe down gesture is configured.
+     */
+    private var isRightSide by mutableStateOf(false)
+
+    private val config: ScaffoldConfiguration
+        get() = if (isRightSide) rightSwipeDownConfig ?: baseConfig else baseConfig
+
+    fun onPointerDown(position: Offset) {
+        lastPointerDownX = position.x
+    }
     private val rubberbandAnimationController = RubberbandScaffoldAnimationController(
         rubberbandThreshold = rubberbandThreshold,
         velocityThreshold = velocityThreshold,
@@ -491,6 +524,7 @@ internal class LauncherScaffoldState(
     fun onDrag(offset: Offset) {
         if (isLocked || currentZOffset > 0f) return
         if (currentGesture == null || (!isSettledOnSecondaryPage && currentOffset.x.absoluteValue <= touchSlop && currentOffset.y.absoluteValue <= touchSlop)) {
+            isRightSide = rightSwipeDownConfig != null && lastPointerDownX > size.width / 2f
             currentGesture = getSwipeDirection(config, offset)
         }
 
@@ -857,6 +891,7 @@ internal class LauncherScaffoldState(
         // This allows to close the search with a reversed swipe
         val gestures =
             listOf(Gesture.SwipeDown, Gesture.SwipeUp, Gesture.SwipeLeft, Gesture.SwipeRight)
+        isRightSide = false
         val gesture = gestures.find { config[it]?.component is SearchComponent }
 
         if (gesture == null) {
@@ -1027,7 +1062,7 @@ internal fun LauncherScaffold(
                     },
                     restore = {
                         LauncherScaffoldState(
-                            config = config,
+                            baseConfig = config,
                             size = Size(widthPx, heightPx),
                             touchSlop = touchSlop,
                             rubberbandThreshold = rubberbandThreshold,
@@ -1044,7 +1079,7 @@ internal fun LauncherScaffold(
                 )
             ) {
                 LauncherScaffoldState(
-                    config = config,
+                    baseConfig = config,
                     size = Size(widthPx, heightPx),
                     touchSlop = touchSlop,
                     rubberbandThreshold = rubberbandThreshold,
@@ -1231,6 +1266,17 @@ internal fun LauncherScaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .hazeSource(hazeState)
+                .pointerInput(state) {
+                    // Remember where each touch starts (without consuming it),
+                    // so that swipe downs on the left and right half can be told apart
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        state.onPointerDown(down.position)
+                    }
+                }
                 .nestedScroll(nestedScrollConnection)
                 .draggable2D(
                     state = rememberDraggable2DState {
@@ -1481,6 +1527,7 @@ private fun SecondaryPage(
         setOfNotNull(
             config.swipeUp?.component,
             config.swipeDown?.component,
+            config.swipeDownRight?.component,
             config.swipeLeft?.component,
             config.swipeRight?.component,
             config.doubleTap?.component,

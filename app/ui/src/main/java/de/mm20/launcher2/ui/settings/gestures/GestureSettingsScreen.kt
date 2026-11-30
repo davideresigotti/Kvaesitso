@@ -96,6 +96,23 @@ fun GestureSettingsScreen() {
                     )
                 }
 
+                val swipeDownRight by viewModel.swipeDownRight.collectAsStateWithLifecycle(null)
+                GuardedPreference(
+                    locked = hasPermission == false && requiresAccessibilityService(swipeDownRight),
+                    description = stringResource(R.string.missing_permission_accessibility_gesture_settings),
+                    onUnlock = { viewModel.requestPermission(context as AppCompatActivity) },
+                ) {
+                    GesturePreference(
+                        title = stringResource(R.string.preference_gesture_swipe_down_right),
+                        icon = R.drawable.swipe_down_alt_24px,
+                        value = swipeDownRight,
+                        onValueChanged = viewModel::setSwipeDownRight,
+                        options = options,
+                        shortcutOptions = shortcutOptions,
+                        widgetOptions = widgetOptions,
+                    )
+                }
+
                 val swipeLeft by viewModel.swipeLeft.collectAsStateWithLifecycle(null)
                 GuardedPreference(
                     locked = hasPermission == false && requiresAccessibilityService(swipeLeft),

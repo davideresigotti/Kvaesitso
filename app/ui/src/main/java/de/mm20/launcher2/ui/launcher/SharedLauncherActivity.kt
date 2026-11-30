@@ -368,6 +368,11 @@ abstract class SharedLauncherActivity(
                                             gestures.swipeDownApp,
                                             Gesture.SwipeDown,
                                         ),
+                                        swipeDownRight = getScaffoldGesture(
+                                            gestures.swipeDownRightAction,
+                                            gestures.swipeDownRightApp,
+                                            Gesture.SwipeDown,
+                                        ),
                                         swipeLeft = getScaffoldGesture(
                                             gestures.swipeLeftAction,
                                             gestures.swipeLeftApp,

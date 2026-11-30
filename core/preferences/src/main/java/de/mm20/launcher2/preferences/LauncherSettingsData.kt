@@ -152,6 +152,11 @@ data class LauncherSettingsData internal constructor(
     val widgetScreenCount: Int = 1,
 
     val gesturesSwipeDown: GestureAction = GestureAction.Search,
+    /**
+     * Action for swipe down gestures that start on the right half of the screen.
+     * [GestureAction.NoAction] means: use [gesturesSwipeDown] on the whole screen.
+     */
+    val gesturesSwipeDownRight: GestureAction = GestureAction.NoAction,
     val gesturesSwipeLeft: GestureAction = GestureAction.NoAction,
     val gesturesSwipeRight: GestureAction = GestureAction.NoAction,
     val gesturesSwipeUp: GestureAction = GestureAction.Widgets(),
